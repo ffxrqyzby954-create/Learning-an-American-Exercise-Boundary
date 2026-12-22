@@ -1,0 +1,206 @@
+\documentclass[10pt]{amsart}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\ifdefined\pdfglyphtounicode
+\IfFileExists{glyphtounicode-cmr.tex}{\input{glyphtounicode-cmr.tex}}{}
+\pdfgentounicode=1
+\fi
+\usepackage[a4paper,margin=27mm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{microtype,booktabs,array,enumitem,longtable,calc}
+\usepackage{xspace}
+\usepackage[hidelinks]{hyperref}
+\setlist{itemsep=2pt,topsep=5pt}
+\setlength{\emergencystretch}{3em}
+\allowdisplaybreaks[2]
+\numberwithin{equation}{section}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\newtheorem{example}[theorem]{Example}
+\newcommand{\R}{\mathbb R}
+\newcommand{\E}{\mathbb E}
+\newcommand{\Pp}{\mathbb P}
+\newcommand{\Law}{\operatorname{Law}}
+\newcommand{\supp}{\operatorname{supp}}
+\newcommand{\aff}{\operatorname{aff}}
+\newcommand{\ri}{\operatorname{ri}}
+\newcommand{\conv}{\operatorname{conv}}
+\newcommand{\diam}{\operatorname{diam}}
+\newcommand{\co}{\preceq_{\mathrm{cx}}}
+\newcommand{\MM}{\mathcal M}
+\newcommand{\SSM}{\mathcal S}
+\newcommand{\dd}{\,\mathrm d}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\ind}{\mathbf 1}
+\newcommand{\res}{\mathbin{\upharpoonright}}
+\newcommand{\id}{\mathrm{id}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\NWZ}{Nutz, Wang and Zhang\xspace}
+\newcommand{\sectiontitle}[1]{\section{#1}}
+\newcommand{\AW}{\mathcal{AW}_1}
+\newcommand{\Ga}{\gamma_d}
+\newcommand{\G}{\mathcal G}
+\newcommand{\B}{\mathcal B}
+\newcommand{\F}{\mathcal F}
+\newcommand{\relu}{\operatorname{ReLU}}
+\hypersetup{pdfauthor={Zhouding Liu},pdftitle={Learning an American Exercise Boundary}}
+\title{Learning an American Exercise Boundary}
+\author{Zhouding Liu}
+\date{December 22, 2026. Preliminary Research Draft --- Version 1.0}
+\subjclass[2020]{Primary 91G20, 60G40. Secondary 68Q17, 68T07}
+\keywords{American exercise, free boundary, optimal stopping, oracle complexity, neural networks}
+\begin{document}
+\begin{abstract}
+We construct smooth bounded rewards for a standard Brownian diffusion in $d+1$ dimensions. One payoff query at a given state locates its exercise threshold within $1/64$. In contrast, recovering the threshold function to constant Gaussian mean error before the state is specified requires order $2^d$ queries, even if each returns the entire local derivative sequence. For any fixed $k$ the rewards have uniformly bounded derivatives through order $k$, and the lower bound persists for the expected loss of a reusable stopping policy at accuracy of order $d^{-4k}$. The policy may observe the realized payoff continuously. Some of these boundaries also require exponentially large feedforward ReLU networks at constant mean error.
+\end{abstract}
+\maketitle
+
+\section{Which object is being computed?}
+
+An American option desk can compute a decision for the current state or store a rule to apply across a book of states. These tasks have different information requirements. We study the difference under a local payoff oracle, with known dynamics and unrestricted computation between queries.
+
+Question D51 in \cite{survey} concerns high-dimensional free boundaries. Algorithms for scalar optimal stopping with conditional simulation are studied in \cite{CG}. Gonon \cite{Gonon} proves polynomial network expression rates for discrete-time values under approximation assumptions on the model inputs. Reppen, Soner and Tissot-Daguette \cite{RST} learn the boundary directly. Here the dynamics are fixed, and the class of later exercise rewards has controlled smoothness of any prescribed finite order. We impose no low-complexity representation assumption on those rewards. A short time interval of inverse polynomial length lets their spatial variation reach the exercise decision with little smoothing.
+
+Let $B=(B^0,B^1,\ldots,B^d)$ be standard Brownian motion. For $z=(x,y)\in\R\times\R^d$, the value of a discounted reward $g$ is
+\[
+ V_g(x,y)=\sup_{0\le\tau\le1}\E[g(\tau,z+B_\tau)],
+\]
+over stopping times in the Brownian filtration, with independent randomization allowed. Exercise at zero is optimal if $V_g(z)=g(0,z)$. Denote standard Gaussian measure on $\R^d$ by $\Ga$.
+
+A query specifies $(t,z)$ and returns $g$ and all its partial derivatives there. In the \emph{offline} problem an algorithm may make $q$ adaptive queries before receiving the test state. It returns a measurable estimate $\widehat b(y)$ or a policy for a fresh path. At evaluation there are no further oracle calls. A policy observes its initial state, the Brownian path so far and the realized rewards up to the decision time. In particular it need not commit to a stopping date at initiation. All risks below include training and policy randomization.
+
+\begin{theorem}\label{main}
+Fix an integer $k\ge1$. For every $d\ge1$ there is a finite class $\G_d$ of $C^\infty$ rewards taking values in $[0,2]$ with the following properties. All derivatives through order $k$, in Euclidean operator norm in joint time and space, are bounded independently of $d$. There is a common scale $A_d\asymp_k (d+1)^{-4k}$.
+\begin{enumerate}[label=\textup{(\roman*)}]
+\item The rewards coincide on a common initial time interval and $g(0,z)=1+A_d$. The exercise region at zero is $x\le b_g(y)$ with $|b_g|\le 2$ and $\operatorname{Lip}(b_g)\le C(d+1)^{3/2}$. Given $y$, one query suffices to approximate $b_g(y)$ within $1/64$ for every $g$.
+\item For $q\le 2^d$, every offline estimator satisfies
+\[
+ \sup_{g\in\G_d}\E\int|\widehat b-b_g|\dd\Ga
+ \ \ge\ \tfrac12(1-q/2^d).
+\]
+The class can be recovered exactly with $2^d$ queries.
+\item For a fresh initial state $(0,Y)$ with $Y\sim\Ga$ independent of the path and training data, every offline policy $\widehat\tau$ satisfies
+\[
+ \sup_{g\in\G_d}\E\big[V_g(0,Y)-
+ g(\widehat\tau,(0,Y)+B_{\widehat\tau})\big]
+ \ \ge\ \tfrac13 A_d(1-q/2^d).
+\]
+By contrast a single query after observing $Y$ yields expected loss at most $A_d/32$.
+\end{enumerate}
+\end{theorem}
+
+Thus the policy comparison involves inverse polynomial accuracy in currency units. The lower bound for the graph itself holds at constant accuracy. None of these claims gives a lower bound on the time to price a particular contract with a prescribed short formula.
+
+\section{A smooth family of later rewards}
+
+Put $h=1/(16d)$ and $\Sigma=\{-1,1\}^d$. Fix a nondecreasing smooth cutoff $u:\R\to[0,1]$ equal to zero on $(-\infty,0]$ and one on $[1,\infty)$. For a vector of bits $\theta=(\theta_s)_{s\in\Sigma}$ let
+\begin{equation}\label{encoding}
+ L_\theta(y)=\sum_{s\in\Sigma}\theta_s\prod_{i=1}^d u(s_i y_i/h),\qquad
+ C_s=\{y:s_i y_i\ge h\ \forall i\}.
+\end{equation}
+At any point at most one summand can contribute to any derivative, including the function itself. On a coordinate hyperplane every summand is flat. On $C_s$ the function is $\theta_s$. All $C_s$ have the same Gaussian measure and
+\begin{equation}\label{mass}
+ m:=\Ga\Big(\bigcup_s C_s\Big)\ge 1-2dh/\sqrt{2\pi}\ge 15/16.
+\end{equation}
+For $j\ge1$ the operator norm of the $j$th derivative is bounded by $C_j d^{3j/2}$, since each entry is at most $C_j h^{-j}$ and one can use the Euclidean tensor norm.
+
+Take a smooth nondecreasing $\phi$ with $\phi(x)=x$ on $[-2,2]$, $|\phi|\le3$ and $0\le\phi'\le1$, obtained by integrating a smooth cutoff for its derivative. Define
+\[
+ H_\theta(x,y)=\phi(x)+2L_\theta(y),\qquad
+ \operatorname{Lip}(H_\theta)\le R_d=C_0(d+1)^{3/2}
+\]
+with $C_0\ge1$ independent of $\theta,d$. In particular $-3\le H_\theta\le5$. Let $K,J$ be smooth on $[0,\infty)$ with values in $[0,1]$. Take $K$ equal to $1-s$ near zero, bounded above by $(1-s)^+$, and zero for $s\ge1/2$. Take $J$ supported in $(1/2,2)$ with $J(1)=1$. Set
+\begin{gather}
+ \epsilon=1/64,\quad
+ \Delta=\frac{\epsilon^2}{2C_0^2(d+1)^4},\quad A_d=\Delta^k/8,\label{scale}\\
+ g_\theta(t,z)=1+A_d\{K(t/\Delta)+J(t/\Delta)H_\theta(z)\}.\label{reward}
+\end{gather}
+These rewards give $\G_d$. A derivative involving $i$ time and $j$ spatial differentiations costs at most $C_{i,j} A_d\Delta^{-i}(d+1)^{3j/2}$ for $1\le i+j\le k$. This proves the uniform bounds, and \eqref{reward} lies in $[0,2]$. The flatness in \eqref{encoding} implies that a query at any time reveals information about at most one bit.
+\section{Locating the free boundary}
+
+We suppress $\theta$ and write $A=A_d$. A stopping time may be capped at $2\Delta$ without changing its reward. For such a time define
+\[
+ D=\E[1-K(\tau/\Delta)],\qquad Q=\E J(\tau/\Delta),\qquad
+ G_\tau(z)=A^{-1}(\E[g(\tau,z+B_\tau)]-g(0,z)).
+\]
+The functions $K,J$ imply $0\le Q\le D\le1$, $D\ge\Pp(\tau\ge\Delta/2)$ and $\E\tau\le2\Delta D$. Uniformly in every stopping rule,
+\begin{equation}\label{ineq}
+ |G_\tau(z)+D-QH(z)|
+ \le R_d\sqrt{Q\,\E|B_\tau|^2}
+ \le R_d\sqrt{2(d+1)\Delta Q D}\le\epsilon D.
+\end{equation}
+Here $\E|B_\tau|^2=(d+1)\E\tau$ by optional sampling. The factor $D$ matters for rules that delay with arbitrarily small probability.
+
+\begin{lemma}\label{graph}
+The exercise region is the subgraph of a Lipschitz function $b$ and
+\[
+ |b(y)-(1-2L_\theta(y))|\le\epsilon .
+\]
+\end{lemma}
+\begin{proof}
+For fixed $\tau$ the gain is continuous and nondecreasing in $x$, so the intersection of the sets $\{G_\tau\le0\}$ is closed and downward in $x$. If $H(z)\le 1-\epsilon$, \eqref{ineq} implies that every gain is nonpositive. If $H(z)>1+\epsilon$, stopping at $\Delta$ gives strictly positive gain. As $\phi$ is the identity on $[-2,2]$, the claimed graph and approximation follow.
+
+For the Lipschitz bound suppose $b(y)<b(y')$. Fix $b(y)<x<b(y')$ and a rule with $G_\tau(x,y)>0$. From $H\le5$ we have $D<5Q$ by the exact gain formula. For any $x'\in[x,b(y')]$ the change in gain holding $y$ fixed is at least
+\[
+ (x'-x)\big(Q-\Pp(|B_\tau^0|>1/2)\big)
+ \ge (x'-x)(Q-8\Delta D)\ge (x'-x)Q/2.
+\]
+Indeed on $|B_\tau^0|\le1/2$ both perturbed coordinates lie in the linear interval, and otherwise monotonicity suffices. Changing $y$ to $y'$ costs at most $Q R_d |y'-y|$. Use the same Brownian stopping time at $x'=b(y')$, where the gain is nonpositive. Let $x$ decrease to $b(y)$ and interchange $y,y'$ as needed. This proves $\operatorname{Lip}(b)\le2R_d$.
+\end{proof}
+
+The query $g(\Delta,0,y)$ determines $2L_\theta(y)$, giving the pointwise estimate. Also
+\[
+ \max(1,H(z))-\epsilon
+ \le (V_g(z)-1)/A \le \max(1,H(z))+\epsilon .
+\]
+The upper bound follows by optimizing \eqref{ineq} over $0\le Q\le D\le1$, the lower by the choice of zero or $\Delta$. Choosing between these two dates by comparing $H(0,y)$ with one proves the single-query policy bound.
+
+\section{Learning before observing the state}
+
+\begin{proof}[Proof of the offline bounds in Theorem~\ref{main}]
+Give the $N=2^d$ bits independent fair priors. Grant the algorithm even the bit for the orthant of each query, when there is one. Conditional on its random seed and transcript, the unqueried bits remain independent and fair. This follows by induction since every next query is determined by the previous transcript. At most $q$ bits have been read.
+
+Fix an unqueried $s$, a test state $y\in C_s$, and all other bits. The two possible boundaries are within $\epsilon$ of $1$ and $-1$. For every estimate, averaging its errors over the two possibilities gives at least $1-\epsilon$ by the triangle inequality. Integrating on all unqueried cores gives $m(1-\epsilon)(1-q/N)$, which implies (ii) by averaging over inputs. One query per core at time $\Delta$ and $x=0$ reads the entire vector.
+
+For a policy, couple the two paths with the same test state, Brownian motion and policy randomness. Up to time $\Delta/2$ the observed rewards coincide. The event of waiting until at least $\Delta/2$ is therefore common to both policies under this coupling. Let $P_w$ denote its probability. On the zero-bit input, $H(0,y)=0$, so \eqref{ineq} gives normalized regret at least $(1-\epsilon)D\ge(1-\epsilon)P_w$. On the one-bit input, $H(0,y)=2$. The optimal normalized gain is at least $1-\epsilon$, whereas the policy's normalized gain satisfies
+\[
+ G_\tau(0,y)\le -(1-\epsilon)D+2Q\le(1+\epsilon)Q
+ \le(1+\epsilon)P_w .
+\]
+The two rules can differ arbitrarily once the rewards begin to reveal the bit. Their summed normalized regret is at least $1-\epsilon-2\epsilon P_w\ge1-3\epsilon$. Averaging over the fair bit and the unqueried cores yields (iii), since $m(1-3\epsilon)/2>1/3$. A worst input has risk at least the prior average.
+\end{proof}
+
+\section{Size of a stored neural boundary}
+
+The preceding lower bound concerns information. The next one applies even when the entire input is known. Count all edges and biases in a feedforward ReLU network, with arbitrary real coefficients, an affine scalar output and no parameter sharing. Different inputs may use different architectures.
+
+\begin{theorem}\label{net}
+For all sufficiently large $d$ there exists $g\in\G_d$ for which every such network with at most $2^{d/3}$ parameters has $L^1(\Ga)$ boundary error greater than $1/16$.
+\end{theorem}
+\begin{proof}
+Suppose each bit vector has a network with error at most $1/16$ and fix one such network per vector. Decode a one by a negative output, a zero otherwise. Every mistake on a core costs at least $1-\epsilon$. Draw one representative independently from each core according to its conditional Gaussian law. For each vector the expected fraction of wrong labels is at most $1/(16m(1-\epsilon))<1/8$. Thus with probability at least $1/2$ the network is wrong on at most $N/4$ representatives. By averaging, a fixed set of representatives works to this accuracy for at least $2^{N-1}$ bit vectors.
+
+Let $W=\lfloor 2^{d/3}\rfloor$. After deleting unused nodes, there are at most $W+1$ computational units. The number of architectures is at most $\exp(O(W\log(W+d)))$, by recording each edge in topological order. For each architecture the thresholded networks have VC dimension at most $C(W+1)^2$ by the parameter-times-units bound of \cite{BHLM}. Sauer's lemma, followed by the union over architectures, bounds the number of labelings on these $N$ points by
+\[
+ \exp\{O(W\log(W+d)+(W+1)^2\log N)\}=\exp(o(N)).
+\]
+Each labeling covers at most $2^{N H_2(1/4)}$ bit vectors at Hamming distance at most $N/4$, with $H_2$ the binary entropy in bits. Since $H_2(1/4)<1$, this contradicts the preceding count.
+\end{proof}
+
+The examples exploit a rich later payoff class. In particular the local query returning an approximation to the boundary evaluates precisely the part of that payoff carrying the bits. A representation result for payoffs already specified by small networks, or an algorithm allowed to consult future rewards afresh at each test state, addresses a different information setting.
+
+\begin{thebibliography}{9}
+\bibitem{BHLM} P.~L. Bartlett, N. Harvey, C. Liaw and A. Mehrabian, \emph{Nearly-tight VC-dimension and pseudodimension bounds for piecewise linear neural networks}, J. Mach. Learn. Res. \textbf{20} (2019), no.~63, 1--17.
+\bibitem{CG} D.~A. Goldberg and Y. Chen, \emph{Polynomial time algorithm for optimal stopping with fixed accuracy}, arXiv:1807.02227.
+\bibitem{survey} Formal Applied Math, \emph{Open problems in mathematical finance}, earlier MathFinLib survey, D51, \url{https://github.com/formal-applied-math/mathfinlib/blob/main/docs/open-problems.md}.
+\bibitem{Gonon} L. Gonon, \emph{Deep neural network expressivity for optimal stopping problems}, arXiv:2210.10443.
+\bibitem{RST} A.~M. Reppen, H.~M. Soner and V. Tissot-Daguette, \emph{Neural optimal stopping boundary}, Math. Finance, \href{https://doi.org/10.1111/mafi.12450}{doi:10.1111/mafi.12450}.
+\end{thebibliography}
+\end{document}
